@@ -183,6 +183,9 @@ static struct {
     bool screen_saver_wake;
     bool app_running;      /* overlay workspace currently executes app code */
     bool silent_service;   /* one-shot worker: no UI/backlight/resume journal */
+    bool mdc_worker_requested;
+    bool mdc_worker_taken;
+    bool mdc_worker_sent;
 #ifdef ENABLE_FMRADIO
     bool fm_dirty;
 #endif
@@ -1693,6 +1696,29 @@ static uint8_t app_tx_state(void)
     if (gTxVfo->Modulation != MODULATION_FM) return 1;
     return 0;
 }
+
+/* Resident one-shot job state for the TX-only MDC/FleetSync overlay. */
+static int32_t app_mdc_ctl(uint8_t op, uint32_t arg, void *out)
+{
+    (void)out;
+    switch (op) {
+    case APP_MDC_TX_JOB:
+        if (!app_state.mdc_worker_requested || app_state.mdc_worker_taken)
+            return APP_MDC_ERROR;
+        app_state.mdc_worker_taken = true;
+        return 1;
+    case APP_MDC_TX_GUARD:
+        return app_state.mdc_worker_requested && app_state.mdc_worker_taken &&
+               !GPIO_IsPttPressed() && app_tx_state() == 0u ? 1 : 0;
+    case APP_MDC_TX_DONE:
+        if (!app_state.mdc_worker_requested || !app_state.mdc_worker_taken)
+            return APP_MDC_ERROR;
+        app_state.mdc_worker_sent = arg != 0u;
+        return 0;
+    default:
+        return APP_MDC_ERROR;
+    }
+}
 static void     app_tx_tone(uint16_t hz) { BK4819_TransmitTone(false, hz); }
 static void     app_tx_mute(bool on)     { if (on) BK4819_EnterTxMute(); else BK4819_ExitTxMute(); }
 static void     app_tx_end(void)
@@ -2620,6 +2646,7 @@ static const app_api_t app_api = {
 #ifdef ENABLE_FEAT_F4HWN_EXT_FLASH_RW
     .flash_ctl           = app_flash_ctl,
 #endif
+    .mdc_ctl             = app_mdc_ctl,
 };
 
 /* Hand-off guards: a chain of apps that hand off to each other for ever (a
@@ -2990,6 +3017,36 @@ uint8_t APP_RunSilentService(uint8_t slot)
     app_state.handoff_next = saved_next;
     app_state.handoff_unread = saved_unread;
     return rc;
+}
+
+/* Locate the installed TX app and run exactly one silent post-ID job. */
+uint8_t APP_RunMdcOverlayRoger(void)
+{
+    if (app_state.silent_service || app_state.app_running)
+        return APP_ERR_CAP;
+
+    uint8_t slot = 0xFFu;
+    app_header_t h;
+    for (uint8_t i = 0u; i < APP_SLOT_COUNT; i++) {
+        if (app_read_validated_header(i, &h) == APP_OK &&
+            app_name_is(h.name, "MDC-FleetSync")) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot == 0xFFu)
+        return APP_ERR_SLOT;
+
+    app_state.mdc_worker_requested = true;
+    app_state.mdc_worker_taken = false;
+    app_state.mdc_worker_sent = false;
+    const uint8_t rc = APP_RunSilentService(slot);
+    const bool sent = rc == APP_OK && app_state.mdc_worker_taken &&
+                      app_state.mdc_worker_sent;
+    app_state.mdc_worker_requested = false;
+    app_state.mdc_worker_taken = false;
+    app_state.mdc_worker_sent = false;
+    return sent ? APP_OK : (rc == APP_OK ? APP_ERR_CAP : rc);
 }
 
 uint8_t APP_ResumeOverlay(void)

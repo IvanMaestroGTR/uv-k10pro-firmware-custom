@@ -28,6 +28,9 @@
 #include "driver/gpio.h"
 #include "driver/system.h"
 #include "driver/systick.h"
+#ifdef ENABLE_FEAT_F4HWN_OVERLAY_APPS
+#include "apps/app_overlay.h"
+#endif
 
 #define PIN_CSN GPIO_MAKE_PIN(GPIOF, LL_GPIO_PIN_9)
 #define PIN_SCL GPIO_MAKE_PIN(GPIOF, LL_GPIO_PIN_5)   // UV-K10 Pro: BK4829 CLK on PF5 (PB8 on the UV-K1)
@@ -1884,7 +1887,13 @@ void BK4819_PlayRoger(BK4819_FilterBandwidth_t Bandwidth)
     if (gEeprom.ROGER == ROGER_MODE_ROGER) {
         BK4819_PlayRogerNormal(Bandwidth);
     } else if (gEeprom.ROGER == ROGER_MODE_MDC) {
+#ifdef ENABLE_FEAT_F4HWN_OVERLAY_APPS
+        /* Prefer the installed TX-only overlay; stock MDC is only a missing-app fallback. */
+        if (APP_RunMdcOverlayRoger() == APP_ERR_SLOT)
+            BK4819_PlayRogerMDC();
+#else
         BK4819_PlayRogerMDC();
+#endif
     }
 }
 

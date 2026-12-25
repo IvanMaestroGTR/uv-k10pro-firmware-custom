@@ -79,9 +79,10 @@
  *      rflog_ctl walks and clears the resident RX/TX log; flash_ctl provides
  *      raw external-Flash access for service applications such as AirCopy and
  *      identifies the physical sectors owned by the running app, then can
- *      restart the radio after persistent state has been replaced. */
+ *      restart the radio after persistent state has been replaced;
+ *   6  mdc_ctl: one-shot MDC/FleetSync post-ID worker for the TX-only overlay. */
 #define APP_ABI_MAJOR  1u
-#define APP_API_LEVEL  5u
+#define APP_API_LEVEL  6u
 
 /* App name length in app_header_t, the name handoff() takes (API level 3). */
 #define APP_NAME_LEN    16
@@ -119,6 +120,8 @@
 #define APP_API_FLASH  5u
 /* API level of APP_FLASH_SECTOR_FLAGS. */
 #define APP_API_FLASH_LAYOUT 5u
+/* API level of the overlay MDC/FleetSync one-shot TX worker. */
+#define APP_API_MDC 6u
 
 /* flash_ctl operations (API level 5, APP_CAP_FLASH_RW). READ/ERASE/PROGRAM
  * use true physical addresses and never the overlay sector cache; mutations
@@ -426,6 +429,13 @@ enum {
     APP_APRS_TX_JOB_BEACON = 1,
     APP_APRS_TX_JOB_ACK    = 2,
 };
+enum {
+    APP_MDC_TX_JOB   = 1, /* one-shot worker requested */
+    APP_MDC_TX_GUARD = 2, /* recheck immediately before keying */
+    APP_MDC_TX_DONE  = 3, /* arg is 1 when the packet was transmitted */
+};
+#define APP_MDC_ERROR (-1)
+
 typedef struct {
     uint8_t kind;          /* APP_APRS_TX_JOB_*                                */
     uint8_t id_len;        /* ACK only: 1..5                                   */
@@ -1025,6 +1035,9 @@ typedef struct app_api {
     int32_t (*flash_ctl)(uint8_t op, uint32_t address, void *buffer,
                          uint16_t size);
 
+    /* API level 6: one-shot MDC/FleetSync post-ID worker. */
+    int32_t (*mdc_ctl)(uint8_t op, uint32_t arg, void *out);
+
 } app_api_t;
 
 /* Longest MyCall callsign (my_call needs a buffer one byte longer). */
@@ -1059,7 +1072,8 @@ _Static_assert(offsetof(app_api_t, handoff) == 356u &&
                offsetof(app_api_t, my_call_set) == 428u &&
                offsetof(app_api_t, rflog_ctl) == 432u &&
                offsetof(app_api_t, flash_ctl) == 436u &&
-               sizeof(app_api_t) == 440u,
+               offsetof(app_api_t, mdc_ctl) == 440u &&
+               sizeof(app_api_t) == 444u,
                "app_api_t is append-only: every edition shares this layout");
 
 /* Wrap-safe modular ordering for deadlines less than half a cycle-counter

@@ -308,6 +308,9 @@ uint8_t APP_LaunchOverlay(uint8_t slot);
  * hand-off chaining. The app obtains its job from its resident service API and
  * must return after that single job. */
 uint8_t APP_RunSilentService(uint8_t slot);
+/* Send one post-ID through the installed MDC-FleetSync silent overlay app.
+ * APP_ERR_SLOT means it is not installed; other errors are not stock fallbacks. */
+uint8_t APP_RunMdcOverlayRoger(void);
 
 /* Once at power-on: read the resume journal (security register 1) and, when
  * the radio was switched off inside an app, commit the config that app last
