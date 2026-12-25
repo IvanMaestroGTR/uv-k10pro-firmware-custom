@@ -390,7 +390,11 @@ static void draw(const app_api_t *api, const config_t *cfg, uint8_t selected,
     } else make_hex(cfg->mdc_id, value);
     line[0] = selected == 1u ? '>' : ' '; line[1] = ' ';
     label = "MDC ID: "; p = 2u; while (*label) line[p++] = *label++;
-    for (uint8_t i = 0u; i < 4u; i++) line[p++] = value[i];
+    for (uint8_t i = 0u; i < 4u; i++) {
+        if (editing && selected == 1u && edit_pos == i) line[p++] = '[';
+        line[p++] = value[i];
+        if (editing && selected == 1u && edit_pos == i) line[p++] = ']';
+    }
     line[p] = '\0'; draw_text(api, 16u, line);
 
     line[0] = selected == 2u ? '>' : ' '; line[1] = ' ';
@@ -409,7 +413,11 @@ static void draw(const app_api_t *api, const config_t *cfg, uint8_t selected,
     } else make_decimal(cfg->fleet_id, value, 3u);
     line[0] = selected == 3u ? '>' : ' '; line[1] = ' ';
     label = "Fleet: "; p = 2u; while (*label) line[p++] = *label++;
-    for (uint8_t i = 0u; i < 3u; i++) line[p++] = value[i];
+    for (uint8_t i = 0u; i < 3u; i++) {
+        if (editing && selected == 3u && edit_pos == i) line[p++] = '[';
+        line[p++] = value[i];
+        if (editing && selected == 3u && edit_pos == i) line[p++] = ']';
+    }
     line[p] = '\0'; draw_text(api, 32u, line);
 
     if (editing && selected == 4u) {
@@ -418,17 +426,15 @@ static void draw(const app_api_t *api, const config_t *cfg, uint8_t selected,
     } else make_decimal(cfg->unit_id, value, 4u);
     line[0] = selected == 4u ? '>' : ' '; line[1] = ' ';
     label = "Unit: "; p = 2u; while (*label) line[p++] = *label++;
-    for (uint8_t i = 0u; i < 4u; i++) line[p++] = value[i];
+    for (uint8_t i = 0u; i < 4u; i++) {
+        if (editing && selected == 4u && edit_pos == i) line[p++] = '[';
+        line[p++] = value[i];
+        if (editing && selected == 4u && edit_pos == i) line[p++] = ']';
+    }
     line[p] = '\0'; draw_text(api, 40u, line);
 
     draw_text(api, 48u, selected == 5u ? "> Test TX" : "  Test TX");
     draw_text(api, 56u, selected == 6u ? "> Exit" : "  Exit");
-    if (editing) {
-        line[0] = 'D'; line[1] = 'i'; line[2] = 'g'; line[3] = 'i';
-        line[4] = 't'; line[5] = ' '; line[6] = (char)('1' + edit_pos);
-        line[7] = '\0';
-        api->print_tiny(line, 78u, 56u, false, true);
-    }
     api->blit_full();
     api->blit_status();
 }

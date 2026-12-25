@@ -1723,9 +1723,12 @@ static void     app_tx_tone(uint16_t hz) { BK4819_TransmitTone(false, hz); }
 static void     app_tx_mute(bool on)     { if (on) BK4819_EnterTxMute(); else BK4819_ExitTxMute(); }
 static void     app_tx_end(void)
 {
+    /* This can run inside the resident PTT/Roger path. Restore the RF state
+     * without changing the caller's FUNCTION_TRANSMIT/FOREGROUND selection. */
     BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, false);
-    /* Restores RX and selects FUNCTION_FOREGROUND itself. */
-    RADIO_SetupRegisters(true);
+    BK4819_WriteRegister(BK4819_REG_70, 0u);
+    BK4819_ExitTxMute();
+    RADIO_SetupRegisters(false);
 }
 static void     app_tx_carrier(bool on)  { BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, on); }
 static uint32_t app_tx_freq(void)        { return gTxVfo->pTX->Frequency; }
@@ -2920,6 +2923,9 @@ static uint8_t app_launch(uint8_t slot)
     gCurrentVfo    = saved_current;
     RADIO_ConfigureSquelchAndOutputPower(gTxVfo); /* drop a tx_power override */
     RADIO_SetupRegisters(true);
+    /* Apps may use the TX-mute helper; never return to the resident UI muted. */
+    BK4819_WriteRegister(BK4819_REG_70, 0u);
+    BK4819_ExitTxMute();
 
     /* The overlay held app code, not a valid config sector. */
     PY25Q16_InvalidateCache();

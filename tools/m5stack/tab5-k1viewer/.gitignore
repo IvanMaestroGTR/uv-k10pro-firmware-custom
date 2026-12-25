@@ -1,9 +1,0 @@
-/build/
-/build-local/
-/dist/
-/managed_components/
-/sdkconfig
-/sdkconfig.old
-/sdkconfig.local
-/sdkconfig.local.old
-/scripts/__pycache__/
