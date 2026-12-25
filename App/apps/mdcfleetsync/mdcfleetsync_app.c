@@ -23,7 +23,7 @@ void *memset(void *destination, int value, unsigned int count)
 #define PROTO_FLEET     1u
 #define MDC_FEC_K       7u
 #define MDC_TX_GAIN     96u
-#define MDC_BIT_TICKS   40000u /* 48 MHz / 1200 baud */
+#define MDC_BIT_TICKS   39870u
 #define REG_TONE1       0x70u
 #define REG_TONE1_FREQ  0x71u
 #define TONE_1200       12389u
@@ -290,7 +290,7 @@ static bool transmit(const app_api_t *api, const config_t *cfg)
     if (mdc)
         size = mdc_encode(packet, cfg->mdc_id);
     else
-        size = fleetsync_encode(packet, cfg->fleet_id, cfg->unit_id, false); /* ANI/post-ID, not EOT */
+        size = fleetsync_encode(packet, cfg->fleet_id, cfg->unit_id, true); /* K5 post-ID uses EOT flag */
     if (!size)
         return false;
 

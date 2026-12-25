@@ -41,6 +41,9 @@
 #include "app/generic.h"
 #include "app/main.h"
 #include "app/menu.h"
+#ifdef ENABLE_FEAT_F4HWN_OVERLAY_APPS
+    #include "apps/app_overlay.h"
+#endif
 #ifdef ENABLE_FEAT_F4HWN_RXTX_LOG
     #include "app/rxtx_log.h"
 #endif
@@ -1345,17 +1348,30 @@ void APP_EndTransmission(void)
     }
 }
 
+/* Send the installed TX-only MDC/FleetSync post-ID while the radio still
+ * owns the transmit session. The silent overlay restores the radio registers
+ * before the normal foreground transition. */
+static void APP_SendMdcPostID(void)
+{
+#ifdef ENABLE_FEAT_F4HWN_OVERLAY_APPS
+    (void)APP_RunMdcOverlayRoger();
+#endif
+}
+
 void APP_HandleEndTransmission(void) {
     if (gFlagEndTransmission) {
+        APP_SendMdcPostID();
         FUNCTION_Select(FUNCTION_FOREGROUND);
     }
     else {
         APP_EndTransmission();
 
-        if (gEeprom.REPEATER_TAIL_TONE_ELIMINATION == 0)
+        if (gEeprom.REPEATER_TAIL_TONE_ELIMINATION == 0) {
+            APP_SendMdcPostID();
             FUNCTION_Select(FUNCTION_FOREGROUND);
-        else
+        } else {
             gRTTECountdown_10ms = gEeprom.REPEATER_TAIL_TONE_ELIMINATION * 10;
+        }
     }
 
     gFlagEndTransmission = false;
@@ -1473,6 +1489,7 @@ static void VoxSuspendForUserInput(void)
         // the TX key path while a configured repeater-tail delay expires.
         if (gCurrentFunction == FUNCTION_TRANSMIT) {
             gRTTECountdown_10ms = 0;
+            APP_SendMdcPostID();
             FUNCTION_Select(FUNCTION_FOREGROUND);
         }
 
@@ -2208,6 +2225,7 @@ void APP_TimeSlice10ms(void)
         // repeater tail tone elimination
         if (gRTTECountdown_10ms > 0) {
             if (--gRTTECountdown_10ms == 0) {
+                APP_SendMdcPostID();
                 //if (gCurrentFunction != FUNCTION_FOREGROUND)
                     FUNCTION_Select(FUNCTION_FOREGROUND);
 
