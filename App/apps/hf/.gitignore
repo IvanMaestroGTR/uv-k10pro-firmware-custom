@@ -1,0 +1,17 @@
+# Silicon Labs SSB patch: fetched at build time, NEVER committed.
+# Proprietary firmware, not ours, not under the pu2clr MIT license.
+patch_ssb_generated.h
+patch_ssb_compressed.src.h
+patch_ssb_content.bin
+patch_ssb_cmd15.bin
+patch_map.h
+patch_leaf*.bin
+*.csg
+
+# Build artifacts
+*.app
+*.elf
+*.bin
+*.o
+*.map
+hf_assets.h
