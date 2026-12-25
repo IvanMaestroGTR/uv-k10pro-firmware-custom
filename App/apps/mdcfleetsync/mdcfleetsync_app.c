@@ -219,14 +219,26 @@ static void modem_send(const app_api_t *api, const uint8_t *packet,
     uint8_t current = mdc ? 0u : 1u;
     const uint32_t reload = SYST_LOAD + 1u;
 
-    api->tx_set_params();
-    api->tx_tone(1200u);                /* keys TX and enables Tone-1 */
+    /*
+     * Match the K5 FFSK TX start sequence without using tx_tone().
+     * tx_tone() is an MCW helper: it keys the PA, emits its own 1200-Hz
+     * setup tone, waits 50 ms, and only then returns unmuted. Changing
+     * REG_71 after that creates an unwanted tone edge at the start of the
+     * data burst. tx_prepare() configures the TX chain with PA disabled;
+     * we then set AF mute, load Tone-1 and the first FFSK frequency, key
+     * the PA, and unmute only once the modem is ready.
+     */
+    api->tx_prepare();
+    api->tx_mute(true);
+    api->set_af(APP_AF_MUTE);
     api->bk_write(REG_TONE1, (uint16_t)(0x8000u | (MDC_TX_GAIN << 8)));
     api->bk_write(REG_TONE1_FREQ, current ? TONE_1200 : TONE_1800);
-    last = SYST_VAL;
+    api->tx_carrier(true);
+    api->tx_mute(false);
 
     __asm volatile("mrs %0, primask" : "=r"(primask));
     __asm volatile("cpsid i" ::: "memory");
+    last = SYST_VAL;
 
     if (mdc) {
         const unsigned int cycles = preamble ? preamble : 1u;
@@ -251,6 +263,7 @@ static void modem_send(const app_api_t *api, const uint8_t *packet,
     __asm volatile("msr primask, %0" :: "r"(primask) : "memory");
     api->tx_mute(true);
     api->bk_write(REG_TONE1, 0u);
+    api->tx_carrier(false);
     api->tx_end();
 }
 
@@ -261,8 +274,8 @@ static bool transmit(const app_api_t *api, const config_t *cfg)
     const bool mdc = cfg->protocol == PROTO_MDC;
 
     if (!api->tx_state || api->tx_state() != 0u ||
-        !api->tx_set_params || !api->tx_tone || !api->tx_mute ||
-        !api->tx_end || !api->bk_write)
+        !api->tx_prepare || !api->tx_mute || !api->tx_carrier ||
+        !api->tx_end || !api->set_af || !api->bk_write)
         return false;
 
     if (mdc)
