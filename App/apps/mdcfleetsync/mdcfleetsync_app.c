@@ -436,6 +436,23 @@ static void begin_edit(const config_t *cfg, uint8_t selected,
     *position = 0u;
 }
 
+static int8_t key_digit(uint8_t key, bool hexadecimal)
+{
+    if (key <= APP_KEY_9)
+        return (int8_t)key;
+    if (!hexadecimal)
+        return -1;
+    switch (key) {
+        case APP_KEY_K10_AB:    return 10;
+        case APP_KEY_K10_VM:    return 11;
+        case APP_KEY_K10_BAND:  return 12;
+        case APP_KEY_K10_SIDE3: return 13;
+        case APP_KEY_SIDE1:     return 14;
+        case APP_KEY_F:         return 15;
+        default:                return -1;
+    }
+}
+
 static void step_edit(char *buffer, uint8_t selected, uint8_t position, int8_t dir)
 {
     if (selected == 1u) {
@@ -499,9 +516,19 @@ void app_main(const app_api_t *api)
             api->backlight_on();
             const int8_t dir = api->nav_dir(key);
             if (editing) {
-                if (dir)
+                const int8_t entered = key_digit(key, selected == 1u);
+                if (entered >= 0) {
+                    edit_buf[edit_pos] = selected == 1u
+                        ? hex_digits[(uint8_t)entered]
+                        : (char)('0' + entered);
+                    if (++edit_pos >= edit_len) {
+                        finish_edit(&cfg, selected, edit_buf);
+                        editing = false;
+                        save_config(api, &cfg);
+                    }
+                } else if (dir) {
                     step_edit(edit_buf, selected, edit_pos, dir);
-                else if (key == APP_KEY_MENU) {
+                } else if (key == APP_KEY_MENU) {
                     if (++edit_pos >= edit_len) {
                         finish_edit(&cfg, selected, edit_buf);
                         editing = false;
