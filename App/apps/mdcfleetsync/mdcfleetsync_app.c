@@ -6,6 +6,18 @@
 #include <stdbool.h>
 #include "../app_api.h"
 
+/* The overlay is linked with -nostdlib. Provide the byte-fill routine
+ * required by compiler-generated structure initialization. Use volatile
+ * stores so this implementation cannot be folded back into a memset call.
+ */
+void *memset(void *destination, int value, unsigned int count)
+{
+    volatile uint8_t *out = (volatile uint8_t *)destination;
+    while (count-- != 0u)
+        *out++ = (uint8_t)value;
+    return destination;
+}
+
 #define CFG_MAGIC       0x4D46u
 #define PROTO_MDC       0u
 #define PROTO_FLEET     1u
